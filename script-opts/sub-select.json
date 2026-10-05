@@ -1,0 +1,24 @@
+[
+    {
+        "comment": "1. If Japanese audio, pick full English subs (avoiding signs/songs)",
+        "alang": ["jpn", "ja"],
+        "slang": ["en%-us", "eng?", "und"],
+        "blacklist": ["sign", "song", "forced"]
+    },
+    {
+        "comment": "2. If English audio, pick only Signs/Songs subs",
+        "alang": ["eng?"],
+        "slang": ["en%-us", "eng?", "und"],
+        "whitelist": ["sign", "song", "forced"]
+    },
+    {
+        "comment": "3. Fallback for English audio: Turn subs OFF if no signs found",
+        "alang": ["eng?"],
+        "slang": "no"
+    },
+    {
+        "comment": "4. Absolute fallback for any other language: Pick English subs",
+        "alang": "*",
+        "slang": ["en%-us", "eng?", "und"]
+    }
+]

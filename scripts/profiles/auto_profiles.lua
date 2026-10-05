@@ -49,6 +49,24 @@ local function show_auto_profile_message(action, name)
     end
 end
 
+local function disable_auto_profiles()
+    if auto_profiles_enabled then
+        auto_profiles_enabled = false
+        mp.set_property_native("user-data/autoprofile-enabled", false)
+        msg.info("Auto profiles disabled due to manual profile switch")
+    end
+end
+_G.disable_auto_profiles = disable_auto_profiles
+
+local function enable_auto_profiles()
+    if not auto_profiles_enabled then
+        auto_profiles_enabled = true
+        mp.set_property_native("user-data/autoprofile-enabled", true)
+        msg.info("Auto profiles enabled")
+    end
+end
+_G.enable_auto_profiles = enable_auto_profiles
+
 local function toggle_auto_profiles()
     -- Toggle auto profiles on/off and display status
     -- Stores state in user-data/autoprofile-enabled for persistence
@@ -61,14 +79,15 @@ end
 local on_idle
 
 local function reapply_auto_profiles()
-    -- Re-evaluate all auto profiles as if at startup
-    if not auto_profiles_enabled then
-        mp.commandv("show-text", "Auto Profiles: OFF", "1500")
-        return
-    end
+    -- Automatically turn auto profiles back ON and re-evaluate all profiles
+    enable_auto_profiles()
 
     reapply_in_progress = true
-    mp.commandv("script-message-to", "profile_tracker", "clear", "auto-reapply", "silent")
+    if _G.clear_profile then
+        _G.clear_profile("auto-reapply", "silent")
+    else
+        mp.commandv("script-message", "clear", "auto-reapply", "silent")
+    end
 
     for _, profile in ipairs(profiles) do
         profile.previous_status = profile.status
@@ -84,17 +103,24 @@ local function reapply_auto_profiles()
             msg.error("Reapply failed: " .. tostring(err))
             return
         end
-        mp.commandv("script-message-to", "profile_tracker", "show")
+        mp.commandv("script-message", "show-profile")
     end)
 end
 
 local function notify_profile_tracker(action, name, mode)
-    -- Notify profile_tracker.lua of auto profile changes
-    -- mode: optional, "silent" to suppress OSD from tracker (tracker already shows its own message)
+    -- Notify profile_tracker of auto profile changes
     if action == "applied" then
-        mp.commandv("script-message-to", "profile_tracker", "set", name, "auto", mode or "")
+        if _G.set_profile then
+            _G.set_profile(name, "auto", mode or "")
+        else
+            mp.commandv("script-message", "set", name, "auto", mode or "")
+        end
     elseif action == "restored" then
-        mp.commandv("script-message-to", "profile_tracker", "clear", "auto-restore", mode or "")
+        if _G.clear_profile then
+            _G.clear_profile("auto-restore", mode or "")
+        else
+            mp.commandv("script-message", "clear", "auto-restore", mode or "")
+        end
     end
 end
 
@@ -297,10 +323,8 @@ mp.observe_property("profile-list", "native", function (_, profiles_property)
 
     load_profiles(profiles_property)
 
-    if #profiles < 1 and mp.get_property("load-auto-profiles") == "auto" then
-        if type(exit) == "function" then
-            exit()
-        end
+    if #profiles < 1 then
+        msg.verbose("No conditional profiles found, idling")
         return
     end
 
